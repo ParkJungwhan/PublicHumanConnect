@@ -1,0 +1,6 @@
+@PHC.Server_HostAddress = http://localhost:5167
+
+GET {{PHC.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
