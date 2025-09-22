@@ -1,47 +1,87 @@
-<script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
-import TheWelcome from './components/TheWelcome.vue'
-</script>
-
+<!-- src/App.vue -->
 <template>
-  <header>
-    <img alt="Vue logo" class="logo" src="./assets/logo.svg" width="125" height="125" />
-
-    <div class="wrapper">
-      <HelloWorld msg="You did it!" />
+  <div class="app-shell">
+    <div class="container-fluid app-header py-2">
+      <h6 class="mb-2">Tabs + MindMap</h6>
+      <ul class="nav nav-tabs align-items-center">
+        <li class="nav-item" v-for="t in tabs" :key="t.id">
+          <button class="nav-link d-flex align-items-center gap-2"
+                  :class="{ active: t.id === activeId }"
+                  @click="activeId = t.id">
+            <span>{{ t.title }}</span>
+            <i v-if="t.closable"
+               class="bi bi-x"
+               role="button"
+               title="닫기"
+               @click.stop="closeTab(t.id)" />
+          </button>
+        </li>
+        <li class="nav-item ms-2">
+          <button class="btn btn-sm btn-outline-primary" @click="addTab">
+            <i class="bi bi-plus-lg"></i>
+          </button>
+        </li>
+      </ul>
     </div>
-  </header>
 
-  <main>
-    <TheWelcome />
-  </main>
+    <div class="app-content">
+      <div class="tab-pane-wrap">
+        <component :is="currentComponent"
+                   v-bind="currentProps"
+                   @set-title="onSetTitle" />
+      </div>
+    </div>
+  </div>
 </template>
 
-<style scoped>
-header {
-  line-height: 1.5;
-}
+<script setup lang="ts">
+  import { computed, ref } from 'vue'
+  import HelloWorld from './components/HelloWorld.vue'
+  import SearchTab from './components/SearchTab.vue'
 
-.logo {
-  display: block;
-  margin: 0 auto 2rem;
-}
+  type TabType = 'hello' | 'search'
+  type Tab = { id: number; type: TabType; title: string; closable: boolean }
 
-@media (min-width: 1024px) {
-  header {
-    display: flex;
-    place-items: center;
-    padding-right: calc(var(--section-gap) / 2);
+  const nextId = ref(2)
+  const tabs = ref<Tab[]>([
+    { id: 1, type: 'hello', title: 'HelloWorld', closable: false },
+  ])
+  const activeId = ref<number>(1)
+
+  function addTab() {
+    const id = nextId.value++
+    tabs.value.push({ id, type: 'search', title: '새 검색', closable: true })
+    activeId.value = id
   }
 
-  .logo {
-    margin: 0 2rem 0 0;
+  function closeTab(id: number) {
+    const idx = tabs.value.findIndex(t => t.id === id)
+    if (idx === -1) return
+    const closingActive = tabs.value[idx].id === activeId.value
+    tabs.value.splice(idx, 1)
+    if (!tabs.value.length) return
+    if (closingActive) {
+      const newIdx = Math.min(idx - 1, tabs.value.length - 1)
+      activeId.value = tabs.value[Math.max(newIdx, 0)].id
+    }
   }
 
-  header .wrapper {
-    display: flex;
-    place-items: flex-start;
-    flex-wrap: wrap;
+  const activeTab = computed(() => tabs.value.find(t => t.id === activeId.value))
+
+  const currentComponent = computed(() => {
+    switch (activeTab.value?.type) {
+      case 'hello': return HelloWorld
+      case 'search': return SearchTab
+      default: return HelloWorld
+    }
+  })
+
+  const currentProps = computed(() => ({
+    tabId: activeTab.value?.id ?? 0
+  }))
+
+  function onSetTitle(payload: { tabId: number; title: string }) {
+    const t = tabs.value.find(x => x.id === payload.tabId)
+    if (t) t.title = payload.title || '검색'
   }
-}
-</style>
+</script>
