@@ -1,41 +1,5 @@
-<!-- src/components/SearchTab.vue -->
-<template>
-  <div class="h-100 d-flex flex-column">
-    <div class="p-3 border-bottom">
-      <form class="row gy-2 gx-2 align-items-center" @submit.prevent="submit">
-        <div class="col-auto">
-          <label for="name" class="col-form-label">이름</label>
-        </div>
-        <div class="col-auto">
-          <input id="name"
-                 v-model.trim="name"
-                 type="text"
-                 class="form-control"
-                 placeholder="검색할 이름 입력"
-                 required />
-        </div>
-        <div class="col-auto">
-          <button type="submit" class="btn btn-primary">
-            검색
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <div class="flex-grow-1 min-vh-0">
-      <!-- 결과 mindmap -->
-      <MindMapView v-if="root"
-                   :root="root"
-                   class="h-100 w-100" />
-      <div v-else class="h-100 d-flex align-items-center justify-content-center text-muted">
-        검색어를 입력해 주세요.
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
-  import { ref, watchEffect } from 'vue'
+  import { ref } from 'vue'
   import MindMapView from './MindMapView.vue'
 
   const props = defineProps<{ tabId: number }>()
@@ -44,36 +8,63 @@
   }>()
 
   const name = ref('')
-  const root = ref<{ text: string; children?: any[] } | null>(null)
+  const root = ref<any>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
 
-  function submit() {
-    // 탭 제목 변경
-    emit('set-title', { tabId: props.tabId, title: name.value || '검색' })
+  async function submit() {
+    emit('set-title', { tabId: props.tabId, title: name.value })
 
-    // TODO: 실제 API 연동 대신 샘플 데이터를 만들어 mind map으로 표시
-    root.value = buildSampleMind(name.value)
-  }
-
-  // 샘플: 입력한 이름을 중심으로 더미 연관 키워드 생성
-  function buildSampleMind(n: string) {
-    const base = n || 'Unknown'
-    return {
-      text: base,
-      children: [
-        { text: 'Profile', children: [{ text: 'Age: ?' }, { text: 'City: ?' }] },
-        { text: 'Relations', children: [{ text: 'Friend A' }, { text: 'Team B' }] },
-        { text: 'Tags', children: [{ text: 'Developer' }, { text: 'Football' }] },
-        { text: 'Notes', children: [{ text: 'Memo 1' }, { text: 'Memo 2' }] }
-      ]
+    loading.value = true
+    error.value = null
+    try {
+      // API 호출 (.NET Controller)
+      console.log("input :", name.value)
+      const res = await fetch('/api/graph/person/${encodeURIComponent(name.value)}?limit=50')
+      console.log(res)
+      console.log("sss")
+      if (!res.ok) throw new Error(await res.text())
+      console.log("json start")
+      const data = await res.json()
+      console.log(data)
+      // simple-mind-map에 맞는 전체 데이터 그대로 root에
+      root.value = data
+      console.log("person complete")
+    } catch (e: any) {
+      error.value = e.message
+    } finally {
+      loading.value = false
     }
   }
-
-  // UX: 폼 포커스
-  watchEffect(() => {
-    if (!root.value) {
-      setTimeout(() => {
-        (document.getElementById('name') as HTMLInputElement | null)?.focus()
-      }, 0)
-    }
-  })
 </script>
+
+<template>
+  <div class="h-100 d-flex flex-column">
+    <!-- 검색 폼 -->
+    <div class="p-3 border-bottom">
+      <form class="row gy-2 gx-2 align-items-center" @submit.prevent="submit">
+        <div class="col-auto">
+          <input v-model.trim="name"
+                 type="text"
+                 class="form-control"
+                 placeholder="검색할 이름"
+                 required />
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary" :disabled="loading">
+            {{ loading ? '검색중...' : '검색' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 결과 -->
+    <div class="flex-grow-1 min-vh-0">
+      <MindMapView v-if="root" :root="root.nodeData" class="h-100 w-100" />
+      <div v-else-if="error" class="text-danger p-3">{{ error }}</div>
+      <div v-else class="h-100 d-flex align-items-center justify-content-center text-muted">
+        검색어를 입력하세요.
+      </div>
+    </div>
+  </div>
+</template>

@@ -2,7 +2,7 @@
 <template>
   <div class="app-shell">
     <div class="container-fluid app-header py-2">
-      <h6 class="mb-2">Tabs + MindMap</h6>
+      <h6 class="mb-2">Smuggling Information Trace</h6>
       <ul class="nav nav-tabs align-items-center">
         <li class="nav-item" v-for="t in tabs" :key="t.id">
           <button class="nav-link d-flex align-items-center gap-2"
